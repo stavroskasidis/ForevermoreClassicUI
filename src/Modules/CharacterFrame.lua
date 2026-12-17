@@ -41,7 +41,8 @@
 	    and drawn as the vanilla tabs (so a click stays Blizzard's),
 	  * the stat boxes and resistances are this module's frames, filled by
 	    Blizzard's own stat functions (PAPERDOLL_STATINFO) whenever Blizzard
-	    updates its stats,
+	    updates its stats, or copied from Blizzard's stats list while the
+	    stats are secret (combat, battlegrounds),
 	  * with the controller UI on, Blizzard's focus glow goes round the
 	    vanilla window (and the docked pane), its L1 / R1 tab prompts under
 	    the two ends of the tab row (Blizzard puts them over and under its
@@ -760,47 +761,190 @@ local function SetCategory(side, key)
 	ns.db["characterStats_" .. side] = key
 end
 
--- Fills a box's rows from Blizzard's stat functions (they set the label,
--- the value and the tooltip on the row, as on Blizzard's own stat rows).
--- A stat is left out (and the rows close up) when its function fails,
--- returns its hideAt, hides the row or writes no value: some return early
--- when the stat does not apply (no ranged weapon, no off hand).
--- In combat the stat functions work on secret values (12.x): what they
--- return and the text / shown state they set read back secret, and addon
--- code may not compare or test those. A secret stat is shown as is.
+-- In combat, and in battlegrounds and other restricted places out of combat
+-- too, the player's and pet's stats are secret (12.x): addon code may pass
+-- them on and format them, but not compare, test or calculate with them.
 local function IsSecret(value)
 	return issecretvalue ~= nil and issecretvalue(value)
+end
+
+local function HasText(text)
+	return IsSecret(text) or (text or "") ~= ""
 end
 
 local function StatsUnit()
 	return IsPetPage() and "pet" or "player"
 end
 
-local function UpdateStatBox(side, unit)
+local function StatsRestricted()
+	return IsSecret((UnitStat("player", 1)))
+end
+
+-- Most of Blizzard's stat functions calculate, so called from here they fail
+-- on secret stats. Blizzard's own stats list runs them all every time it
+-- updates (also while the right pane is collapsed), where they work: hooks
+-- on them copy the finished texts from Blizzard's rows, and the boxes show
+-- those while the stats are secret. `lines` is how many tooltip lines the
+-- function sets (Blizzard computes a whole category on one row, so any
+-- others on it are left over from another stat); the stats without `lines`
+-- build their tooltip by comparing values, so they have none while secret.
+local STAT_SOURCES = {
+	PaperDollFrame_SetHealth           = { stat = "HEALTH", lines = 2 },
+	PaperDollFrame_SetMovementSpeed    = { stat = "MOVESPEED" },
+	PaperDollFrame_SetMainhandDamage   = { stat = "MAINHAND_DAMAGE", damage = true },
+	PaperDollFrame_SetOffhandDamage    = { stat = "OFFHAND_DAMAGE", damage = true },
+	PaperDollFrame_SetRangedDamage     = { stat = "RANGED_DAMAGE", damage = true },
+	PaperDollFrame_SetHitChance        = { stat = "HITCHANCE" },
+	PaperDollFrame_SetCritChance       = { stat = "CRITCHANCE" },
+	PaperDollFrame_SetHaste            = { stat = "HASTE" },
+	PaperDollFrame_SetSpellPower       = { stat = "SPELLPOWER", lines = 2 },
+	PaperDollFrame_SetSpellHealing     = { stat = "SPELLHEALING", lines = 2 },
+	PaperDollFrame_SetSpellPenetration = { stat = "SPELLPENETRATION", lines = 2 },
+	PaperDollFrame_SetDefense          = { stat = "DEFENSE", lines = 2 },
+	PaperDollFrame_SetArmor            = { stat = "ARMOR", lines = 3 },
+	PaperDollFrame_SetDodge            = { stat = "DODGE", lines = 2 },
+	PaperDollFrame_SetParry            = { stat = "PARRY", lines = 2 },
+	PaperDollFrame_SetBlock            = { stat = "BLOCK", lines = 2 },
+	-- These two serve several stats, told apart by their third argument.
+	PaperDollFrame_SetAttackPower      = { lines = 2, getStat = function(ranged)
+		return ranged and "RANGED_ATTACK_AP" or "ATTACK_AP"
+	end },
+	PaperDollFrame_SetStat             = { lines = 2, getStat = function(index)
+		return index == LE_UNIT_STAT_STRENGTH and "STRENGTH"
+			or index == LE_UNIT_STAT_AGILITY and "AGILITY"
+			or index == LE_UNIT_STAT_STAMINA and "STAMINA"
+			or index == LE_UNIT_STAT_INTELLECT and "INTELLECT"
+			or index == LE_UNIT_STAT_SPIRIT and "SPIRIT"
+	end },
+}
+local DEFAULT_SOURCE = { lines = 2 }
+local TOOLTIP_KEYS = { "tooltip", "tooltip2", "tooltip3" }
+local DAMAGE_LABELS = { OFFHAND_DAMAGE = INVTYPE_WEAPONOFFHAND, RANGED_DAMAGE = INVTYPE_RANGED }
+
+local blizzardStats = { player = {}, pet = {} } -- [unit][stat]: copies of Blizzard's rows
+local readableStats = {}   -- the player's stats missing there, from when they were not secret
+local ownRows = {}         -- the boxes' rows (the hooks skip them)
+local spareRow             -- a hidden row to compute readableStats on
+
+local function CopyStat(row, source, unit, stat)
+	local copy = { label = row.Label:GetText(), value = row.Value:GetText(), lines = source.lines or 0 }
+	if source.damage then
+		copy.isDamage = true
+		copy.damage, copy.dps, copy.attackSpeed = row.damage, row.dps, row.attackSpeed
+		copy.unit, copy.tooltipLabel = unit, DAMAGE_LABELS[stat]
+	end
+	for index = 1, copy.lines do
+		copy[index] = row[TOOLTIP_KEYS[index]]
+	end
+	return copy
+end
+
+local function HookStatFunctions()
+	for name, source in pairs(STAT_SOURCES) do
+		ns.Hook(name, function(row, unit, argument)
+			local stat = source.stat or source.getStat(argument)
+			if stat and blizzardStats[unit] and not ownRows[row] then
+				blizzardStats[unit][stat] = CopyStat(row, source, unit, stat)
+			end
+		end)
+	end
+end
+
+-- Whether Blizzard's list has the stat: it leaves out those at their hideAt,
+-- a comparison that cannot be made here.
+local function IsListedByBlizzard(unit, stat)
+	local list = unit == "pet" and CharacterStatsPanePetScrollBox or CharacterStatsPaneScrollBox
+	for _, data in ipairs(list and list.elementData or {}) do
+		if data.name == stat then return true end
+	end
+	return false
+end
+
+-- A copied stat's tooltip. Guarded: its texts may be secret, and the damage
+-- tooltip is Blizzard's (it adds the weapon skill last).
+local function ShowCopiedTooltip(row)
+	local copy = row.copy
+	if copy.isDamage then
+		pcall(CharacterDamageFrame_OnEnter, row)
+	elseif HasText(copy[1]) then
+		pcall(function()
+			GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+			GameTooltip:SetText(copy[1])
+			for index = 2, copy.lines do
+				if HasText(copy[index]) then
+					GameTooltip:AddLine(copy[index], NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, true)
+				end
+			end
+			GameTooltip:Show()
+		end)
+	end
+end
+
+local function ClearStatRow(row)
+	row.onEnterFunc, row.UpdateTooltip, row.copy = nil, nil, nil
+	row.tooltip, row.tooltip2, row.tooltip3, row.tooltipLabel = nil, nil, nil, nil
+	row.Label:SetText("")
+	row.Value:SetText("")
+	row:Show()
+end
+
+local function ShowCopiedStat(row, copy)
+	ClearStatRow(row)
+	row.Label:SetText(copy.label)
+	row.Value:SetText(copy.value)
+	row.copy = copy
+	row.onEnterFunc = ShowCopiedTooltip
+	if copy.isDamage then
+		row.damage, row.dps, row.attackSpeed = copy.damage, copy.dps, copy.attackSpeed
+		row.unit, row.tooltipLabel = copy.unit, copy.tooltipLabel
+	end
+end
+
+-- Fills a row from Blizzard's stat function (it sets the label, the value
+-- and the tooltip on the row, as on Blizzard's own stat rows). Returns false
+-- for a stat to leave out: its function fails, returns its hideAt, hides the
+-- row or writes no value (some return early when the stat does not apply:
+-- no ranged weapon, no off hand).
+local function FillStatRow(row, unit, stat, hideAt)
+	ClearStatRow(row)
+	local info = PAPERDOLL_STATINFO and PAPERDOLL_STATINFO[stat]
+	if not (info and info.updateFunc) then return false end
+	local ok, value = pcall(info.updateFunc, row, unit)
+	if not ok or (hideAt ~= nil and not IsSecret(value) and value == hideAt) then return false end
+	local shown = row:IsShown()
+	return (IsSecret(shown) or shown) and HasText(row.Value:GetText())
+end
+
+-- The same while the stats are secret: Blizzard's copy, for a stat its list
+-- does not have the stat function (attack speed only formats, which is
+-- allowed), else the last value that was readable (mana regeneration).
+local function FillSecretStatRow(row, unit, stat, hideAt)
+	local copy = blizzardStats[unit][stat]
+	if copy then
+		if hideAt ~= nil and not IsListedByBlizzard(unit, stat) then return false end
+	elseif FillStatRow(row, unit, stat, hideAt) then
+		copy = CopyStat(row, DEFAULT_SOURCE)
+	elseif unit == "player" then
+		copy = readableStats[stat]
+	end
+	if not (copy and HasText(copy.value)) then return false end
+	ShowCopiedStat(row, copy)
+	return true
+end
+
+local function UpdateStatBox(side, unit, secret)
 	local box = statBoxes[side]
 	local stats = unit == "pet" and PET_STATS[side] or GetCategory(side).stats
+	local fill = secret and FillSecretStatRow or FillStatRow
 	local shown = 0
 	for _, stat in ipairs(stats) do
-		local info = PAPERDOLL_STATINFO and PAPERDOLL_STATINFO[stat[1]]
+		-- A stat that is left out leaves its row to the next one.
 		local row = box.rows[shown + 1]
-		if info and info.updateFunc and row then
-			row.onEnterFunc = nil
-			row.tooltip, row.tooltip2, row.tooltip3 = nil, nil, nil
-			row.Label:SetText("")
-			row.Value:SetText("")
-			row:Show()
-			local ok, value = pcall(info.updateFunc, row, unit)
-			local hidden = stat[2] ~= nil and not IsSecret(value) and value == stat[2]
-			local rowShown = row:IsShown()
-			rowShown = IsSecret(rowShown) or rowShown
-			local text = row.Value:GetText()
-			local hasValue = IsSecret(text) or (text or "") ~= ""
-			if ok and not hidden and rowShown and hasValue then
-				if stat[3] then
-					row.Label:SetFormattedText(STAT_FORMAT or "%s:", stat[3])
-				end
-				shown = shown + 1
+		if row and fill(row, unit, stat[1], stat[2]) then
+			if stat[3] then
+				row.Label:SetFormattedText(STAT_FORMAT or "%s:", stat[3])
 			end
+			shown = shown + 1
 		end
 	end
 	for index, row in ipairs(box.rows) do
@@ -833,32 +977,24 @@ local function UpdateResistances()
 	end
 end
 
--- The stat functions only work on combat's secret values when Blizzard's
--- own code calls them (called from here, most fail), so the stat boxes keep
--- what they show during combat and are filled again when it ends. They are
--- also filled out of combat while the window is closed (`always`), so that
--- a window first opened in combat is not empty. The resistances are shown
--- as they come (secret ones in white, see UpdateResistances). Switched
--- between the player and the pet in combat, the boxes stay empty until it
--- ends.
+-- Filled whenever Blizzard updates its stats, so right after the copies of
+-- them are made, and once more when combat ends (the stats are readable
+-- again then). Out of combat they are also filled while the window is closed
+-- (`always`), for readableStats.
 local statsPending = false
 local statsUnit            -- whose stats the boxes show
 local function UpdateStats(always)
 	if not (always or PaperDollFrame:IsShown()) then return end
 	local unit = StatsUnit()
-	if InCombatLockdown() then
-		statsPending = true
-		if unit ~= statsUnit then
-			for _, box in pairs(statBoxes) do
-				for _, row in ipairs(box.rows) do row:Hide() end
-			end
-			statsUnit = nil
-		end
-	else
-		statsPending = false
-		statsUnit = unit
-		UpdateStatBox("left", unit)
-		UpdateStatBox("right", unit)
+	local secret = StatsRestricted()
+	statsPending = secret
+	statsUnit = unit
+	UpdateStatBox("left", unit, secret)
+	UpdateStatBox("right", unit, secret)
+	if not secret then
+		readableStats.MANAREGEN = FillStatRow(spareRow, "player", "MANAREGEN")
+			and CopyStat(spareRow, DEFAULT_SOURCE) or nil
+		spareRow:Hide()
 	end
 	UpdateResistances()
 end
@@ -878,6 +1014,7 @@ local function CreateStatRow(parent)
 	row.Label:SetWordWrap(false)
 	Point(row.Label, "LEFT", row, "LEFT", 0, 0)
 	row.Label:SetPoint("RIGHT", row.Value, "LEFT", -2, 0)
+	ownRows[row] = true
 	return row
 end
 
@@ -959,12 +1096,16 @@ local function CreateStats()
 	attributes:SetPoint("TOPLEFT", origin, "TOPLEFT", STATS_X, STATS_Y)
 	CreateStatBox(attributes, "left", 0)
 	CreateStatBox(attributes, "right", STAT_BOX_WIDTH)
+	spareRow = CreateStatRow(attributes)
+	spareRow:SetPoint("TOPLEFT", attributes, "TOPLEFT", 0, 0)
+	spareRow:Hide()
 
 	local column = CreateFrame("Frame", nil, PaperDollFrame)
 	column:SetFrameLevel(level)
 	column:SetAllPoints(frame)
 	CreateResistances(column)
 
+	HookStatFunctions()
 	ns.Hook("PaperDollFrame_UpdateStats", function() UpdateStats() end)
 	local events = CreateFrame("Frame", nil, attributes)
 	events:RegisterUnitEvent("UNIT_RESISTANCES", "player", "pet")

@@ -271,10 +271,11 @@ for the token in chat or put it in a file).
   secret too: in instances the unit frames' PvP icons are set with
   `SetShown/SetAtlas(secret)`, so their `IsShown()`/`GetAtlas()` must be
   checked with `issecretvalue` before any test. On Forever the player's stats
-  and resistances are secret in combat too: Blizzard's stat functions
+  are secret in combat too, and in battlegrounds also out of combat (check
+  `issecretvalue`, not `InCombatLockdown`): most of Blizzard's stat functions
   (`PAPERDOLL_STATINFO[...].updateFunc`) fail when addon code calls them
-  then, so the character window's stat boxes keep their values through
-  combat and refresh after it.
+  then, so the character window's stat boxes show the texts that hooks on
+  those functions copied from Blizzard's own rows.
 - **Taint:** never write a Lua field on a Blizzard frame that Blizzard code
   later reads (e.g. cast bar `barType`, `casting`, `unit`). Writing such a field
   taints Blizzard's execution and produces "action blocked" / secret-value

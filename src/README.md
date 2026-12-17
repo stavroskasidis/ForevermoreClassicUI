@@ -252,6 +252,8 @@ the vanilla frame's side in the 1.12 dialog border, and turns Blizzard's
 own tab frames into the vanilla tabs under the frame, so clicks stay
 Blizzard's. The stat boxes and resistances are the addon's frames, filled
 by Blizzard's own stat functions whenever Blizzard updates its stats.
+In combat and in battlegrounds the game hides the stats' values from
+addons, so there the boxes show the texts of Blizzard's own stats list.
 When Blizzard's pet view hides the slots, the page switches to 1.12's pet
 page: its art, the model moved over the page's width, the pet's stats,
 resistances, portrait and name, and an XP bar of the addon's own.
