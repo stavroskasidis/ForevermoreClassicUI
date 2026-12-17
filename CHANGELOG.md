@@ -5,6 +5,13 @@ in `addon.json` is bumped, add a `## <version>` section here in the same
 commit; a version without a section here gets the list of its commit
 messages instead (see `publish.ps1`).
 
+## 1.29.4
+
+- Character Window (Forever): every stat is shown in battlegrounds,
+  and the stats keep updating in combat.
+- Bags (Forever): the key ring window has its gold frame instead of being
+  see-through.
+
 ## 1.29.3
 
 - Minimap: opening the world map with the classic world map button no
