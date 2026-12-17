@@ -379,7 +379,7 @@ Modules/MicroMenu.lua    classic micro menu buttons
 Modules/GameMenu.lua     vanilla game menu (Esc)
 Modules/QuestLog.lua     vanilla quest log window (the addon's own)
 Modules/QuestTracker.lua vanilla quest watch look on the objective tracker (live toggle)
-Textures/                bundled art: the Sell All Junk icon (vanilla style), the vanilla main menu / quest log / socials micro buttons, the vanilla reputation row art
+Textures/                bundled art: the Sell All Junk icon (vanilla style), the vanilla main menu / quest log / socials micro buttons, the vanilla reputation row art, the vanilla key ring window art
 Modules/ComboPoints.lua  Forever only: classic combo point layout (live toggle)
 Modules/PlayerSpellsPanel.lua Forever only: the spellbook / talents panel's chrome for the classic pages
 Modules/SpellBook.lua    Forever only: vanilla spellbook

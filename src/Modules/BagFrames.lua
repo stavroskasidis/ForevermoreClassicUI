@@ -9,7 +9,9 @@
 	    ContainerFrame_GenerateFrame did: a top piece with the portrait ring,
 	    name bar, close slot and the first row of slots (the "plus two" top
 	    for sizes 4n+2), one or two middle pieces of 41px slot rows and a
-	    10px bottom, on the 192px wide vanilla frame.
+	    10px bottom, on the 192px wide vanilla frame. Forever's client has
+	    the -Keyring file, but empty (it draws nothing), so the vanilla one
+	    is bundled in Textures\ (from the Classic Era client).
 	  * The backpack is UI-BackpackBackground: the client's copy is the
 	    Cataclysm redraw with a band under the name bar for the search box
 	    (the slots sit 16px lower than in vanilla's file), which is where
@@ -44,7 +46,7 @@ local T = ns.T
 local SetTexture = ns.SetTexture
 
 T.BAG_COMPONENTS         = "Interface\\ContainerFrame\\UI-Bag-Components"
-T.BAG_COMPONENTS_KEYRING = "Interface\\ContainerFrame\\UI-Bag-Components-Keyring"
+T.BAG_COMPONENTS_KEYRING = "Interface\\AddOns\\" .. ns.ADDON_NAME .. "\\Textures\\UI-Bag-Components-Keyring" -- bundled
 T.BACKPACK_BACKGROUND    = "Interface\\ContainerFrame\\UI-BackpackBackground"
 T.BACKPACK_TOKEN_FRAME   = "Interface\\ContainerFrame\\UI-Backpack-TokenFrame"
 T.KEYRING_BAG_ICON       = "Interface\\ContainerFrame\\KeyRing-Bag-Icon"

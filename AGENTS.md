@@ -71,7 +71,8 @@ src/                    the addon folder, one build for every flavor (copied as 
   Textures/                bundled art (UI-Merchant-SellJunk.tga, the vanilla-style Sell All Junk icon;
                            UI-Character-ReputationBar.tga, the 1.12 reputation row art;
                            UI-MicroButton-MainMenu/Quest/Socials-*.tga, the vanilla micro buttons from the
-                           Classic Era client, which retail/Forever only ship as Cataclysm redraws)
+                           Classic Era client, which retail/Forever only ship as Cataclysm redraws;
+                           UI-Bag-Components-Keyring.tga, the key ring window art, an empty file in Forever's client)
   Modules/ComboPoints.lua classic combo point layout on the target frame, Forever only (live toggle; retail's combo points are on the player frame)
   Modules/PlayerSpellsPanel.lua PlayerSpellsFrame chrome / close button / mouse for the classic spellbook and talents pages (not a module)
   Modules/SpellBook.lua vanilla spellbook, Forever only (reload; re-skins PlayerSpellsFrame's spellbook page in place, 12 spells per page)
@@ -260,7 +261,8 @@ for the token in chat or put it in a file).
   etc.) still ship with the retail client, so the addon references them by path
   and does not bundle copies (exception: files the client only ships redrawn,
   like the three vanilla micro buttons and Forever's redrawn
-  `UI-Character-ReputationBar` in `Textures/`). Note the retail `Nameplate-Border` is 256x32 with
+  `UI-Character-ReputationBar` in `Textures/`, or ships empty, like Forever's
+  0-byte `UI-Bag-Components-Keyring`). Note the retail `Nameplate-Border` is 256x32 with
   the art in the left 136 px.
 - **Secrets:** unit health/power/cast values may be "secret" (12.x). Addon code
   must not compare, do arithmetic on, or format them. They may be passed
