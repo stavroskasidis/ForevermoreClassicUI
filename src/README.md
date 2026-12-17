@@ -10,7 +10,7 @@ element has its own option and can be switched back to the modern look.
 On WoW Forever it also works with the controller UI: the focus glow,
 button prompts and tab prompts follow the classic windows.
 
-Ships for retail 12.1 (`## Interface: 120100`) and for World of Warcraft:
+Ships for retail 12.1 (`## Interface: 120107`) and for World of Warcraft:
 Forever 1.60 (`## Interface: 16001`). No external libraries.
 
 ## Setup wizard

@@ -21,7 +21,7 @@ aliases next to `/fmcui` / `/forevermore` (never `/fcui`: other addons use it).
 
 ```
 src/                    the addon folder, one build for every flavor (copied as is into build\ForevermoreClassicUI\)
-  ForevermoreClassicUI.toc  the one .toc for every flavor (## Interface: 120100, 16001)
+  ForevermoreClassicUI.toc  the one .toc for every flavor (## Interface: 120107, 16001)
   Core.lua              namespace, textures/colours, module registry, mirror bars, lifecycle, /fmcui
   VersionCheck.lua      newer version notice (not a module, no option): addons have no internet, so the version is
                         sent on the GUILD / group addon channels (prefix FMCUI) at login and on joining a group;
@@ -229,7 +229,7 @@ for the token in chat or put it in a file).
 
 ## Client facts (retail 12.x) that shape the code
 
-- `## Interface: 120100` (12.1.0). Blizzard's UI source is
+- `## Interface: 120107` (12.1.7). Blizzard's UI source is
   https://github.com/Gethe/wow-ui-source (branch `live`); use the 9.2.x tag for
   classic coordinates/texture coords. Read the real source before hooking or
   re-anchoring anything — names and hierarchies change between patches.
@@ -404,7 +404,8 @@ for the token in chat or put it in a file).
   button passes the selection to `BuyTrainerService` (protected for pet
   training). A tainted layout (from writing the view's extent or padding)
   gets pet training blocked (2026-09-29), so the trainer list is scaled
-  down, never re-extented. Retail rows select through `GetID()`.
+  down, never re-extented. Retail has the same trainer
+  since 12.1.7 (before that its rows selected through `GetID()`).
   The professions recipe list keeps its extent calculator (and the "All"
   tab its node collapsing) only without the controller UI (2026-10-01):
   they make every layout tainted, and the controller UI lays the list out

@@ -28,7 +28,7 @@ Classic UI for WoW Forever and Retail: the vanilla 1.12 look on Blizzard's own f
 One file for both: upload `build\ForevermoreClassicUI-<version>.zip` and tick
 every supported version in the file's Game Version field:
 
-- WoW Retail: every 12.1.x (12.1.0 and 12.1.5)
+- WoW Retail: every 12.1.x
 - WoW Forever: 1.60.x
 
 ## Gallery
