@@ -453,10 +453,20 @@ Previews.combopoints = {
 	end,
 	modern = function(c)
 		local top, centerX, centerY = ComboTargetFrame(c)
-		-- An arc over the top of the portrait.
+		-- Forever's ComboFrame: retail's rogue gems at 0.6 scale on a circle of
+		-- radius 66 (in their scale) round the portrait's centre + (2, 2), from
+		-- -10 degrees up in 21 degree steps, lit from the last point.
 		for i = 1, 5 do
-			local angle = math.rad(150 - (i - 1) * 30)
-			ComboPoint(top, centerX + math.cos(angle) * 40 - 6, centerY + math.sin(angle) * 40 + 8, i <= 3)
+			local angle = math.rad(-10 + (i - 1) * 21)
+			local x = centerX + 2 + math.cos(angle) * 66 * 0.6
+			local y = centerY + 2 + math.sin(angle) * 66 * 0.6
+			local lit = i >= 3
+			for _, name in ipairs(lit and { "uf-roguecp-bg", "uf-roguecp-icon-red" } or { "uf-roguecp-bg-dis" }) do
+				local gem = Atlas(top, name, "ARTWORK", name == "uf-roguecp-icon-red" and 1 or 0)
+				local width, height = gem:GetSize()
+				gem:SetSize(width * 0.6, height * 0.6)
+				gem:SetPoint("CENTER", c, "TOPLEFT", x, y)
+			end
 		end
 	end,
 }

@@ -45,7 +45,7 @@ waiting for a reload.
 | Option | What it does | Toggle |
 | --- | --- | --- |
 | **Unit Frames** | Classic frame artwork and layout for the player, target, focus, target-of-target, pet, party and boss frames (elite/rare/minus dragons, level background, classic icon positions, black backdrop behind the bars), the classic circular portraits with the "Zzz" resting bubble and crossed-swords combat indicator on the player portrait, and the flat classic health bars (green, incl. heal prediction / absorb overlays) and power bars (solid classic colours, no end-cap spark). The raid-style frame bars get the classic textures as well. | UI reload |
-| **Combo Points** (WoW Forever only) | The classic combo point layout on the target frame: the points run down the right side of the target's portrait (as in vanilla) instead of in an arc over its top. Works with or without the Unit Frames option. | Immediate |
+| **Combo Points** (WoW Forever only) | The classic combo points on the target frame: the vanilla points run down the right side of the target's portrait instead of Forever's gems in an arc over its top. Works with or without the Unit Frames option. | Immediate |
 | **Cast Bars** | Classic cast bar art (border, spark, flash, yellow/green/red fill colours) for the player, pet, target, focus and boss cast bars. Works with the "lock to player frame" Edit Mode option. | Immediate |
 | **Breath & Fatigue Bars** | Classic look for the mirror timers (breath, fatigue, feign death): the flat bar on a black backdrop with the label on the bar, the large classic cast bar border and the classic colours (blue breath, yellow fatigue, orange death / feign death). Edit Mode's position and size settings keep working. | Immediate |
 | **Swing Timers** (WoW Forever only) | Forever's weapon swing timer bars (main hand, off hand, ranged) in the classic cast bar look: the flat classic fill in a solid colour per weapon (yellow main hand, blue off hand, green ranged) on the black backdrop, the classic cast bar border (`UI-CastingBar-Border`) fitted to the bar and the cast bar's spark at the fill's edge, without the modern title shadow. The bars are Blizzard's, so the out of range dimming and every Edit Mode setting (position, size, width, height, title, time, visibility) keep working; the border is scaled with the bar's height. | Immediate |
@@ -203,11 +203,12 @@ UI source, branch `forever`), so the addon runs the same code on both, plus
 extra modules that only load on Forever.
 
 `Modules/ComboPoints.lua` is the Combo Points option. Forever keeps vanilla's
-combo points on the target, shown on the target frame with the classic art,
-but the overlay lays them out in an arc over the top of the portrait. The
-option moves Blizzard's points back to the classic arc down the right side
-of the portrait (the offsets of retail's own, unused, target frame combo
-points), centred on the portrait so it also fits the overlay's frame art.
+combo points on the target, shown on the target frame, but draws them as
+retail's rogue gems in an arc over the top of the portrait. The option draws
+vanilla's points (the classic art, fading in and flashing as they fill) on
+Blizzard's combo frame, down the right side of the portrait at vanilla's
+offsets, and moves Blizzard's gems out of sight; Blizzard still decides when
+the points show.
 Retail shows its combo points on the player frame, since they stay with the
 character there, so it has no such option.
 
@@ -380,7 +381,7 @@ Modules/GameMenu.lua     vanilla game menu (Esc)
 Modules/QuestLog.lua     vanilla quest log window (the addon's own)
 Modules/QuestTracker.lua vanilla quest watch look on the objective tracker (live toggle)
 Textures/                bundled art: the Sell All Junk icon (vanilla style), the vanilla main menu / quest log / socials micro buttons, the vanilla reputation row art, the vanilla key ring window art
-Modules/ComboPoints.lua  Forever only: classic combo point layout (live toggle)
+Modules/ComboPoints.lua  Forever only: vanilla combo points on the target frame (live toggle)
 Modules/PlayerSpellsPanel.lua Forever only: the spellbook / talents panel's chrome for the classic pages
 Modules/SpellBook.lua    Forever only: vanilla spellbook
 Modules/TalentFrame.lua  Forever only: vanilla talent frame

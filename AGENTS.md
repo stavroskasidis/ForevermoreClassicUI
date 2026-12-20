@@ -73,7 +73,8 @@ src/                    the addon folder, one build for every flavor (copied as 
                            UI-MicroButton-MainMenu/Quest/Socials-*.tga, the vanilla micro buttons from the
                            Classic Era client, which retail/Forever only ship as Cataclysm redraws;
                            UI-Bag-Components-Keyring.tga, the key ring window art, an empty file in Forever's client)
-  Modules/ComboPoints.lua classic combo point layout on the target frame, Forever only (live toggle; retail's combo points are on the player frame)
+  Modules/ComboPoints.lua vanilla combo points on the target frame, Forever only (live toggle; drawn on Blizzard's ComboFrame, its
+                           rogue gems moved to a hidden frame; retail's combo points are on the player frame)
   Modules/PlayerSpellsPanel.lua PlayerSpellsFrame chrome / close button / mouse for the classic spellbook and talents pages (not a module)
   Modules/SpellBook.lua vanilla spellbook, Forever only (reload; re-skins PlayerSpellsFrame's spellbook page in place, 12 spells per page)
   Modules/TalentFrame.lua vanilla talent frame, Forever only (reload; Blizzard's talent buttons moved onto the 1.12 grid, one tree per tab)
@@ -245,7 +246,8 @@ for the token in chat or put it in a file).
   `PvpBackgroundIcon` (a separate `PvpBackgroundCircle` under it before build
   70425) (retail `PVPIcon`/`PrestigePortrait`
   never shown), nameplate `PlayerLevelDiffFrame` level box next to the health
-  bar, `PetFrameHappiness`, `ComboFrame_ApplyOverrides`, minimap `DielFrame`
+  bar, `PetFrameHappiness`, `ComboFrame` (since build 70291 a 1x1 frame on the target
+  portrait drawing rogue gems in an arc, re-laid out on every `Update`), minimap `DielFrame`
   (day/night) and `MinimapContainer.PlayerCoords`. To find the installed
   client's interface version in game: `/run print((select(4, GetBuildInfo())))`.
   An early 1.60.1 beta client wrote SavedVariables but never loaded them back
