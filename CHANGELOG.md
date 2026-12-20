@@ -5,6 +5,12 @@ in `addon.json` is bumped, add a `## <version>` section here in the same
 commit; a version without a section here gets the list of its commit
 messages instead (see `publish.ps1`).
 
+## 1.29.5
+
+- Combo Points (Forever): the vanilla combo points are back down the side
+  of the target's portrait; Forever's latest update had pushed them off it.
+- Retail: updated for patch 12.1.7 (no longer listed as out of date).
+
 ## 1.29.4
 
 - Character Window (Forever): every stat is shown in battlegrounds,
