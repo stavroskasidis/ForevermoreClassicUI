@@ -5,6 +5,13 @@ in `addon.json` is bumped, add a `## <version>` section here in the same
 commit; a version without a section here gets the list of its commit
 messages instead (see `publish.ps1`).
 
+## 1.30.0
+
+- Quest Log: new Cataclysm look next to Modern and Classic, with the quest
+  list and the quest's details side by side and a Show Map button.
+- The classic presets and All Classic now pick the Cataclysm quest log. To
+  get the vanilla one, set Quest Log to Classic.
+
 ## 1.29.5
 
 - Combo Points (Forever): the vanilla combo points are back down the side
