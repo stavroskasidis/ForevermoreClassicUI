@@ -7,8 +7,9 @@
 	    classic HUD with modern windows, the reverse; see UI.PRESETS, the
 	    windows are the WINDOWS options) and a "Custom" tile;
 	  * one page per group of options (at most three a page), each option
-	    with a Modern and a Classic picture (ns.Previews): the look clicked
-	    is the one used;
+	    with a Modern and a Classic picture (ns.Previews), and one more for
+	    a further classic look (ns:GetLooks): the look clicked is the one
+	    used;
 	  * a summary page, with a reload button when a reload-type option
 	    changed.
 
@@ -75,7 +76,7 @@ local SUMMARIES = {
 	characterframe = "The vanilla character window: the paperdoll, resistances and stat boxes, with the tabs under it, and the matching inspect window.",
 	spellbook = "The vanilla spellbook: twelve spells a page, with the skill line tabs down its side.",
 	talents = "The vanilla talent frame: one painted tree at a time, with square talents and rank boxes.",
-	questlog = "The vanilla quest log window: the quest list with zone headers over the quest's details, opened with the quest log key.",
+	questlog = "The vanilla quest log window: the quest list with zone headers over the quest's details, opened with the quest log key. Or Cataclysm's: the list and the details side by side.",
 	questtracker = "The vanilla quest watch: compact gold titles and objectives, without the modern header plates, quest markers, glows and check marks.",
 	lootframe = "The vanilla loot panel with the skull and the classic item rows.",
 	lootroll = "The vanilla need / greed box: dice, coin and close buttons, gold for bind on pickup items.",
@@ -131,9 +132,15 @@ function UI.GetTopLevelModules()
 	return modules
 end
 
+-- The look a preset or All Classic / All Modern gives an option: classic is
+-- the module's presetLook if it has one (the quest log's Cataclysm).
+local function BulkLook(module, classic)
+	return classic and (module.presetLook or "classic") or "modern"
+end
+
 function UI.SetAll(enabled)
 	for _, module in ipairs(UI.GetTopLevelModules()) do
-		ns:SetModuleEnabled(module.key, enabled)
+		ns:SetLook(module.key, BulkLook(module, enabled))
 	end
 end
 
@@ -159,22 +166,19 @@ UI.PRESETS = {
 }
 
 local function PresetLook(preset, module)
-	if UI.IsWindow(module) then
-		return preset.windows
-	end
-	return preset.hud
+	return BulkLook(module, UI.IsWindow(module) and preset.windows or not UI.IsWindow(module) and preset.hud)
 end
 
 function UI.ApplyPreset(preset)
 	for _, module in ipairs(UI.GetTopLevelModules()) do
-		ns:SetModuleEnabled(module.key, PresetLook(preset, module))
+		ns:SetLook(module.key, PresetLook(preset, module))
 	end
 end
 
 -- True when the options are set exactly as the preset sets them.
 function UI.IsPresetActive(preset)
 	for _, module in ipairs(UI.GetTopLevelModules()) do
-		if ns:IsEnabled(module.key) ~= PresetLook(preset, module) then
+		if ns:GetLook(module.key) ~= PresetLook(preset, module) then
 			return false
 		end
 	end
@@ -271,13 +275,14 @@ function UI.CreateCloseButton(frame)
 	return close
 end
 
--- A two-way switch: [Modern][Classic]. The active side is a lit red button,
--- the other a greyed one. onChange(classic) runs on clicks.
-function UI.CreateSwitch(parent, onChange)
+-- A switch between an option's looks (ns:GetLooks): [Modern][Classic]. The
+-- active side is a lit red button, the others greyed ones. onChange(look)
+-- runs on clicks.
+function UI.CreateSwitch(parent, looks, onChange)
 	local switch = CreateFrame("Frame", nil, parent)
-	switch:SetSize(144, 22)
+	switch:SetSize(72 * #looks, 22)
 	local sides = {}
-	for i, look in ipairs({ "modern", "classic" }) do
+	for i, look in ipairs(looks) do
 		local side = CreateFrame("Button", nil, switch)
 		side:SetSize(72, 22)
 		side:SetPoint("LEFT", switch, "LEFT", (i - 1) * 72, 0)
@@ -289,17 +294,17 @@ function UI.CreateSwitch(parent, onChange)
 		side:GetHighlightTexture():SetTexCoord(0, 0.625, 0, 0.6875)
 		local text = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		text:SetPoint("CENTER", side, "CENTER", 0, 1)
-		text:SetText(look == "classic" and "Classic" or "Modern")
+		text:SetText(look.name)
 		side.text = text
 		side:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-			onChange(look == "classic")
+			onChange(look.key)
 		end)
-		sides[look] = side
+		sides[look.key] = side
 	end
-	function switch:SetValue(classic)
+	function switch:SetValue(current)
 		for look, side in pairs(sides) do
-			local active = (look == "classic") == classic
+			local active = look == current
 			side.art:SetTexture("Interface\\Buttons\\UI-Panel-Button-" .. (active and "Up" or "Disabled"))
 			side.text:SetFontObject(active and GameFontHighlightSmall or GameFontDisableSmall)
 		end
@@ -307,8 +312,9 @@ function UI.CreateSwitch(parent, onChange)
 	return switch
 end
 
--- A clickable picture of one look of an option, framed like a tooltip. The
--- selected card gets a gold border and a check mark, the other one dims.
+-- A clickable picture of one look (an entry of ns:GetLooks) of an option,
+-- framed like a tooltip. The selected card gets a gold border and a check
+-- mark, the others dim.
 function UI.CreatePreviewCard(parent, key, look, width, height)
 	local card = CreateFrame("Button", nil, parent, "BackdropTemplate")
 	card:SetSize(width, height)
@@ -317,13 +323,13 @@ function UI.CreatePreviewCard(parent, key, look, width, height)
 
 	local label = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	label:SetPoint("TOPLEFT", card, "TOPLEFT", 8, -6)
-	label:SetText(look == "classic" and "Classic" or "Modern")
+	label:SetText(look.name)
 
 	local area = CreateFrame("Frame", nil, card)
 	area:SetPoint("TOPLEFT", card, "TOPLEFT", 5, -20)
 	area:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -5, 5)
 	area:SetClipsChildren(true)
-	local canvas = ns.CreatePreview(area, key, look)
+	local canvas = ns.CreatePreview(area, key, look.key)
 	if canvas then
 		ns.FitPreview(canvas, width - 10, height - 25)
 	else
@@ -584,21 +590,24 @@ local function BuildGroupPage(page)
 		summary:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -8)
 		summary:SetText(UI.GetSummary(module))
 
-		for column, look in ipairs({ "modern", "classic" }) do
-			local card = UI.CreatePreviewCard(frame, module.key, look, CARD_WIDTH, CARD_HEIGHT)
-			card:SetPoint("TOPLEFT", frame, "TOPLEFT", TEXT_WIDTH + 20 + (column - 1) * (CARD_WIDTH + 12), y)
+		-- Two cards fill the row; more share the same width.
+		local looks = ns:GetLooks(module.key)
+		local cardWidth = math.floor((2 * CARD_WIDTH + 12 - (#looks - 1) * 12) / #looks)
+		for column, look in ipairs(looks) do
+			local card = UI.CreatePreviewCard(frame, module.key, look, cardWidth, CARD_HEIGHT)
+			card:SetPoint("TOPLEFT", frame, "TOPLEFT", TEXT_WIDTH + 20 + (column - 1) * (cardWidth + 12), y)
 			card:SetScript("OnClick", function()
 				PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-				ns:SetModuleEnabled(module.key, look == "classic")
+				ns:SetLook(module.key, look.key)
 			end)
-			card.module, card.look = module, look
+			card.module, card.look = module, look.key
 			table.insert(page.cards, card)
 		end
 	end
 
 	function page:Refresh()
 		for _, card in ipairs(self.cards) do
-			card:SetSelected(ns:IsEnabled(card.module.key) == (card.look == "classic"))
+			card:SetSelected(ns:GetLook(card.module.key) == card.look)
 		end
 	end
 
@@ -644,7 +653,7 @@ local function BuildDone(page)
 		for module, look in pairs(rows) do
 			local enabled = ns:IsEnabled(module.key)
 			if enabled then classic = classic + 1 end
-			look:SetText(enabled and "Classic" or "Modern")
+			look:SetText(ns:GetLookName(module.key))
 			look:SetTextColor(enabled and GOLD[1] or DIM[1], enabled and GOLD[2] or DIM[2], enabled and GOLD[3] or DIM[3])
 		end
 		count:SetText(string.format("%d of %d elements use the classic look.", classic, #modules))

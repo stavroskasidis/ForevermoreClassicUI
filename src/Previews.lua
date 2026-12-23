@@ -25,7 +25,9 @@
 local _, ns = ...
 local T = ns.T
 
--- key -> { width, height, classic = function(canvas), modern = function(canvas) }
+-- key -> { width, height, classic = function(canvas), modern = function(canvas) },
+-- plus a function per further look (ns:GetLooks), with its size in
+-- sizes[look] = { width, height } if it differs
 local Previews = {}
 ns.Previews = Previews
 
@@ -1370,6 +1372,41 @@ local QUESTLOG_X, QUESTLOG_Y, QUESTLOG_WIDTH, QUESTLOG_HEIGHT = 14, -14, 338, 45
 
 Previews.questlog = {
 	width = QUESTLOG_X + QUESTLOG_WIDTH + 12, height = -QUESTLOG_Y + QUESTLOG_HEIGHT + 10,
+	sizes = { cataclysm = { 682, 440 } },
+	cataclysm = function(c)
+		-- QuestLogCataclysm.lua: 4.x's two-pane art at its own coordinates,
+		-- the list's 16px rows from 19,75 and the details on the parchment.
+		File(c, T.QUESTLOG_ICON, 64, 64, 3, -4, "BACKGROUND")
+		File(c, T.QUESTLOG_DUAL_LEFT, 512, 445, 0, 0, "BORDER", 0, { 0, 1, 0, 0.86914 })
+		File(c, T.QUESTLOG_DUAL_RIGHT, 170, 445, 512, 0, "BORDER", 0, { 0, 0.6640625, 0, 0.86914 })
+		Text(c, "GameFontNormal", QUEST_LOG or "Quest Log", "TOP", 0, -16)
+		File(c, T.PANEL_CLOSE .. "Up", 32, 32, 682 + 2 - 32, -8, "OVERLAY")
+		File(c, T.QUESTLOG_MAP_BUTTON, 48, 32, 682 - 25 - 48, -38, "ARTWORK", 0, { 0.125, 0.875, 0, 0.5 })
+		Text(c, "GameFontNormal", SHOW_MAP or "Show Map", "RIGHT", 682 - 25 - 48, -54, "TOPLEFT")
+		local selected
+		for i, row in ipairs(QuestRows(18)) do
+			local y = -75 - (i - 1) * 16
+			local color = QuestColor(row)
+			if row.header then
+				File(c, T.MINUS_BUTTON .. "Up", 16, 16, 19 + 3, y, "ARTWORK")
+			elseif not selected then
+				selected = row
+				local bar = File(c, T.QUESTLOG_HIGHLIGHT, 299, 16, 19, y, "ARTWORK", 0)
+				bar:SetBlendMode("ADD")
+				bar:SetVertexColor(color[1], color[2], color[3])
+				color = WHITE
+			end
+			Text(c, "GameFontNormalLeft", row.header and row.title or ("  " .. row.title), "LEFT", 19 + 20, y - 8, "TOPLEFT", color)
+		end
+		if selected then
+			Text(c, "QuestTitleFont", selected.title, "TOPLEFT", 352 + 5, -77 - 5)
+			Text(c, "QuestFont", QUEST_OBJECTIVES or "Quest Objectives", "TOPLEFT", 352 + 5, -77 - 35)
+		end
+		ClassicButtonArt(c, 110, 21, 18, -411, ABANDON_QUEST_ABBREV or "Abandon")
+		ClassicButtonArt(c, 94, 21, 128, -411, SHARE_QUEST_ABBREV or "Share")
+		ClassicButtonArt(c, 100, 21, 222, -411, TRACK_QUEST_ABBREV or "Track")
+		ClassicButtonArt(c, 80, 22, 595, -412, CLOSE or "Close")
+	end,
 	classic = function(c)
 		-- QuestLog.lua: Window Frames' metal frame with the book in the ring,
 		-- the list box 58px down (98 high: six 16px title rows 15px apart, the
@@ -1942,7 +1979,8 @@ function ns.CreatePreview(parent, key, look)
 	local spec = Previews[key]
 	if not spec or not spec[look] then return nil end
 	local canvas = CreateFrame("Frame", nil, parent)
-	canvas:SetSize(spec.width, spec.height)
+	local size = spec.sizes and spec.sizes[look]
+	canvas:SetSize(size and size[1] or spec.width, size and size[2] or spec.height)
 	canvas:SetClipsChildren(true)
 	xpcall(spec[look], geterrorhandler(), canvas)
 	DisableMouse(canvas)

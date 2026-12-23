@@ -75,7 +75,7 @@ on Blizzard's own frames, so everything the modern UI does keeps working.
 - The vanilla character window: the paperdoll with resistances and stat boxes, the pet page, the reputation and skills pages, and the 1.12 inspect window\*.
 - The vanilla trade skill window with its compact recipe list\*.
 - The classic Looking For Group window\* and the 3.3 friends window\*.
-- The vanilla quest log as its own window (the modern one lives in the world map).
+- The vanilla quest log as its own window (the modern one lives in the world map), or Cataclysm's two-pane quest log.
 - The vanilla bags and backpack, bank, loot window, need / greed roll box, class trainer, auction house and Esc menu.
 - The silver pre-Dragonflight border on the vendor, mail, quest, gossip, trade, flight map, macro and other windows, with the classic repair buttons at the vendor.
 

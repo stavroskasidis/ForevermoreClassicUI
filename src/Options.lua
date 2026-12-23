@@ -7,7 +7,8 @@
 	while a reload-type option differs from what is on screen, and every
 	top-level option in its group (ns.UI.GetGroups, shared with the wizard),
 	each with a picture of the look it is set to, a short description (the full
-	one in its tooltip) and a Modern / Classic switch. Live modules switch at
+	one in its tooltip) and a Modern / Classic switch (with a third side for
+	an option with a further classic look, the quest log's Cataclysm). Live modules switch at
 	once, the others after the reload the banner offers.
 
 	The page is built the first time the settings panel shows it (the
@@ -30,17 +31,17 @@ local BANNER_HEIGHT = 38
 local panel = CreateFrame("Frame")
 panel:Hide() -- the settings panel shows it (OnShow builds it)
 local built = false
-local switches = {} -- module key -> its Modern / Classic switch
-local thumbnails = {} -- module key -> { modern = picture, classic = picture }
+local switches = {} -- module key -> its look switch
+local thumbnails = {} -- module key -> { look = picture }
 local banner, scroll
 
 local function Refresh()
 	if not built then return end
 	for key, switch in pairs(switches) do
-		local classic = ns:IsEnabled(key)
-		switch:SetValue(classic)
+		local current = ns:GetLook(key)
+		switch:SetValue(current)
 		for look, canvas in pairs(thumbnails[key] or {}) do
-			canvas:SetShown((look == "classic") == classic)
+			canvas:SetShown(look == current)
 		end
 	end
 	local reload = ns:NeedsReload()
@@ -120,9 +121,10 @@ local function CreateThumbnail(parent, key)
 	area:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
 	area:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
 	area:SetClipsChildren(true)
-	-- Both looks; Refresh shows the one the option is set to.
+	-- Every look; Refresh shows the one the option is set to.
 	local looks = {}
-	for _, look in ipairs({ "modern", "classic" }) do
+	for _, each in ipairs(ns:GetLooks(key)) do
+		local look = each.key
 		local canvas = ns.CreatePreview(area, key, look)
 		if canvas then
 			ns.FitPreview(canvas, THUMB_WIDTH - 8, THUMB_HEIGHT - 8)
@@ -164,8 +166,8 @@ local function CreateRow(parent, module, y, stripe)
 	local thumbnail = CreateThumbnail(row, module.key)
 	thumbnail:SetPoint("LEFT", row, "LEFT", 4, 0)
 
-	local switch = UI.CreateSwitch(row, function(classic)
-		ns:SetModuleEnabled(module.key, classic)
+	local switch = UI.CreateSwitch(row, ns:GetLooks(module.key), function(look)
+		ns:SetLook(module.key, look)
 	end)
 	switch:SetPoint("RIGHT", row, "RIGHT", -6, 7)
 	local note = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -227,7 +229,9 @@ function panel:OnRefresh()
 end
 
 function panel:OnDefault()
-	UI.SetAll(true)
+	for _, module in ipairs(UI.GetTopLevelModules()) do
+		ns:SetLook(module.key, "classic")
+	end
 end
 
 panel:SetScript("OnShow", function()

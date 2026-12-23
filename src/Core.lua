@@ -115,6 +115,7 @@ ns.C = {
 ns.modules = {}
 ns.moduleByKey = {}
 ns.appliedState = {} -- what each reload-module was applied with at login
+ns.appliedLook = {}  -- and in which look (see ns:GetLook)
 
 -- A module with a `parent` key is a part of that module: it has no option of
 -- its own and follows the parent's setting (e.g. the classic health/power bar
@@ -139,12 +140,42 @@ function ns:IsApplied(key)
 	return self.appliedState[key] == true
 end
 
+-- An option's looks, in the order the switches show them: "modern",
+-- "classic" and the module's own further classic looks (its `looks` list of
+-- { key, name }, reload modules only). The saved value stays the plain
+-- on / off one; which classic look is used is saved next to it, so turning
+-- the option off and on keeps the player's pick.
+function ns:GetLooks(key)
+	local looks = { { key = "modern", name = "Modern" }, { key = "classic", name = "Classic" } }
+	local module = self.moduleByKey[key]
+	for _, extra in ipairs(module and module.looks or {}) do
+		table.insert(looks, extra)
+	end
+	return looks
+end
+
+function ns:GetLook(key)
+	if not self:IsEnabled(key) then return "modern" end
+	local module = self.moduleByKey[key]
+	for _, extra in ipairs(module.looks or {}) do
+		if self.db[key .. "Look"] == extra.key then return extra.key end
+	end
+	return "classic"
+end
+
+function ns:GetLookName(key)
+	local current = self:GetLook(key)
+	for _, look in ipairs(self:GetLooks(key)) do
+		if look.key == current then return look.name end
+	end
+end
+
 -- True when any reload-required module's saved setting differs from what is
 -- currently applied on screen.
 function ns:NeedsReload()
 	for _, module in ipairs(self.modules) do
-		local applied = self.appliedState[module.key]
-		if not module.live and not module.parent and applied ~= nil and applied ~= self.db[module.key] then
+		local applied = self.appliedLook[module.key]
+		if not module.live and not module.parent and applied ~= nil and applied ~= self:GetLook(module.key) then
 			return true
 		end
 	end
@@ -170,6 +201,23 @@ function ns:SetModuleEnabled(key, value)
 	if self.activated and module.live then
 		local method = value and module.Enable or module.Disable
 		if method then xpcall(method, geterrorhandler(), module) end
+	end
+	for _, fn in ipairs(changeListeners) do
+		xpcall(fn, geterrorhandler())
+	end
+end
+
+-- Sets a top-level option to one of its looks (ns:GetLooks).
+function ns:SetLook(key, look)
+	if self:GetLook(key) == look then return end
+	if look == "modern" then
+		self:SetModuleEnabled(key, false)
+		return
+	end
+	self.db[key .. "Look"] = look ~= "classic" and look or nil
+	if not self:IsEnabled(key) then
+		self:SetModuleEnabled(key, true)
+		return
 	end
 	for _, fn in ipairs(changeListeners) do
 		xpcall(fn, geterrorhandler())
@@ -230,7 +278,11 @@ end
 -- protected button cannot be moved in combat). While the target is hidden
 -- the cover waits off screen. `hideWhen` (macro conditions) also hides it
 -- in combat through a state driver, for targets Blizzard moves there (the
--- micro buttons go onto the vehicle and pet battle bars).
+-- micro buttons go onto the vehicle and pet battle bars). `strata` puts the
+-- cover in that strata instead of the target's: needed for a target in a
+-- toplevel window. The client raises such a window with a level of its own
+-- (GetRaisedFrameLevel), which GetFrameLevel does not report, so a cover five
+-- levels up can still be under it.
 local covers = {}
 local coverTicker
 
@@ -258,7 +310,7 @@ local function SyncCover(cover, target)
 	if not left then
 		left, bottom, width, height = -1000, -1000, 1, 1
 	end
-	local strata, level = target:GetFrameStrata(), target:GetFrameLevel() + 5
+	local strata, level = state.fixedStrata or target:GetFrameStrata(), target:GetFrameLevel() + 5
 	if state.left == left and state.bottom == bottom and state.width == width and state.height == height
 		and state.strata == strata and state.level == level then
 		return
@@ -273,8 +325,8 @@ local function SyncCover(cover, target)
 end
 
 -- Call out of combat (the cover is a secure button).
-function ns.FollowWithCover(cover, target, hideWhen)
-	covers[cover] = { target = target }
+function ns.FollowWithCover(cover, target, hideWhen, strata)
+	covers[cover] = { target = target, fixedStrata = strata }
 	SyncCover(cover, target)
 	if hideWhen then
 		RegisterStateDriver(cover, "visibility", hideWhen .. " hide; show")
@@ -1164,6 +1216,7 @@ local function ActivateModules()
 		else
 			if not module.parent then
 				ns.appliedState[module.key] = enabled
+				ns.appliedLook[module.key] = ns:GetLook(module.key)
 			end
 			if enabled then
 				SafeCall(module, "Apply")

@@ -56,7 +56,12 @@
 	windows are also ended through the game's own call (CloseQuest,
 	CloseLoot, ...), which covers the loot window, whose close button runs
 	a callback of its own.
-	Applied at login (reload to switch off).
+	The option has a second classic look, Cataclysm's two-pane window
+	(QuestLogCataclysm.lua): this file holds everything the looks share (the
+	quest data, the list and its rows, the details, opening and closing) and
+	the vanilla window; a look is a table with its sizes and a Build function
+	that lays the window out from ns.QuestLog's pieces.
+	Applied at login (reload to switch off or to change the look).
 ]]
 
 local _, ns = ...
@@ -76,9 +81,16 @@ T.INPUT_BORDER       = "Interface\\Common\\Common-Input-Border"
 local module = ns:RegisterModule({
 	key = "questlog",
 	name = "Quest Log",
-	tooltip = "Restores the vanilla quest log window: the quest list with the collapsible zone headers and the difficulty colours on top, the quest's objectives, description and rewards on the parchment below, and the Abandon / Share / Track buttons. It opens from the quest log key and the micro button; the world map keeps its own quest list.",
+	tooltip = "Restores the vanilla quest log window: the quest list with the collapsible zone headers and the difficulty colours on top, the quest's objectives, description and rewards on the parchment below, and the Abandon / Share / Track buttons. It opens from the quest log key and the micro button; the world map keeps its own quest list. The Cataclysm look is the two-pane window of 3.x and 4.x instead: the list on the left, the quest on the parchment on the right.",
 	live = false,
+	looks = { { key = "cataclysm", name = "Cataclysm" } },
+	presetLook = "cataclysm", -- what the classic presets and All Classic pick
 })
+
+-- What the looks' files build their window with; ns.QuestLog.looks holds
+-- the looks by key, filled by their files.
+local kit = { looks = {} }
+ns.QuestLog = kit
 
 local TOGGLE_BUTTON_NAME = "ForevermoreClassicUIQuestLogButton"
 
@@ -95,6 +107,17 @@ local BOX_INSET, SCROLL_BAR_ROOM = 4, 22
 local ROW_HEIGHT = 15
 local TITLE_WIDTH = 275 -- a title with its tag
 local HIGHLIGHT_WIDTH = 293
+
+-- The vanilla look. marginX / marginY: the transparent margin of a look's
+-- art at its top left; panelHeight: the visible window's height, which the
+-- window is placed by. Build is set with the window.
+local VANILLA = {
+	width = FRAME_WIDTH, height = FRAME_HEIGHT,
+	marginX = 0, marginY = 0, panelHeight = FRAME_HEIGHT,
+	rowHeight = ROW_HEIGHT, titleWidth = TITLE_WIDTH, highlightWidth = HIGHLIGHT_WIDTH,
+	snapRows = true, hideScrollBar = true,
+}
+local look = VANILLA -- the one applied (see module:Apply)
 
 local frame, list, detail
 local Update -- defined with the list
@@ -172,7 +195,11 @@ local function QuestTag(info)
 		return COMPLETE
 	end
 	local tagInfo = C_QuestLog.GetQuestTagInfo(questID)
-	return tagInfo and tagInfo.tagName or nil
+	local tag = tagInfo and tagInfo.tagName or nil
+	if look.dailyTag and info.frequency == Enum.QuestFrequency.Daily and DAILY then
+		return tag and DAILY_QUEST_TAG_TEMPLATE and DAILY_QUEST_TAG_TEMPLATE:format(tag) or DAILY
+	end
+	return tag
 end
 
 -- 1.x listed the titles two spaces in, without a level. The level goes in
@@ -275,7 +302,7 @@ local function UpdateButtons()
 	art.abandon:SetEnabled(questID ~= nil and C_QuestLog.CanAbandonQuest(questID))
 	art.share:SetEnabled(questID ~= nil and C_QuestLog.IsPushableQuest(questID) and IsInGroup())
 	local watched = questID ~= nil and QuestUtils_IsQuestWatched and QuestUtils_IsQuestWatched(questID)
-	art.trackCheck:SetShown(watched == true)
+	if art.trackCheck then art.trackCheck:SetShown(watched == true) end
 	art.track:SetEnabled(questID ~= nil)
 end
 
@@ -301,7 +328,7 @@ local function InitRow(row, info)
 		row.expand:SetTexture(file)
 		row.expand:Show()
 		row.expandHighlight:Show()
-		row.text:SetWidth(TITLE_WIDTH)
+		row.text:SetWidth(look.titleWidth)
 	else
 		row.expand:Hide()
 		row.expandHighlight:Hide()
@@ -309,7 +336,7 @@ local function InitRow(row, info)
 		local tag = QuestTag(info)
 		row.tag:SetText(tag and ("(" .. tag .. ")") or "")
 		-- The title gives way to the tag (1.12 shrank it the same way).
-		local room = TITLE_WIDTH - 15 - (tag and row.tag:GetStringWidth() or 0)
+		local room = look.titleWidth - 15 - (tag and row.tag:GetStringWidth() or 0)
 		local textWidth = math.min(row.text:GetUnboundedStringWidth(), room)
 		row.text:SetWidth(textWidth)
 		local members = PartyMembersOnQuest(info.questID)
@@ -358,6 +385,21 @@ local function OnRowClick(row)
 	Select(info.questID)
 end
 
+-- The party members on a quest, by name (Cataclysm's list).
+local function ShowPartyTooltip(row)
+	local info = row.info
+	if not info or info.isHeader or PartyMembersOnQuest(info.questID) == 0 then return end
+	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+	GameTooltip:SetText(info.title or "")
+	GameTooltip:AddLine(PARTY_QUEST_STATUS_ON or "Party members on this quest:", 1, 1, 1)
+	for i = 1, GetNumSubgroupMembers() do
+		if C_QuestLog.IsUnitOnQuest("party" .. i, info.questID) then
+			GameTooltip:AddLine((UnitName("party" .. i)), 1, 1, 0.6)
+		end
+	end
+	GameTooltip:Show()
+end
+
 -- A 1.12 QuestLogTitleButton: the +/- box for headers, the title 20px in,
 -- the tag at the right end, the party count in the indent and the check
 -- after the title. The hovered title turns white (its highlight font).
@@ -394,15 +436,17 @@ local function CreateRow(row)
 	row.selected = row:CreateTexture(nil, "BACKGROUND")
 	row.selected:SetTexture(T.QUESTLOG_HIGHLIGHT)
 	row.selected:SetBlendMode("ADD")
-	row.selected:SetSize(HIGHLIGHT_WIDTH, 16)
+	row.selected:SetSize(look.highlightWidth, 16)
 	row.selected:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
 
 	row:SetScript("OnClick", OnRowClick)
 	row:SetScript("OnEnter", function(self)
 		self.tag:SetTextColor(HIGHLIGHT_FONT_COLOR:GetRGB())
 		self.party:SetTextColor(HIGHLIGHT_FONT_COLOR:GetRGB())
+		if look.partyTooltip then ShowPartyTooltip(self) end
 	end)
 	row:SetScript("OnLeave", function(self)
+		if look.partyTooltip then GameTooltip:Hide() end
 		if self.info and (self.info.isHeader or self.info.questID ~= selectedQuestID) and self.color then
 			SetRowTextColor(self, self.color)
 		end
@@ -410,6 +454,7 @@ local function CreateRow(row)
 end
 
 local function UpdateCollapseAll()
+	if not art.collapseAll then return end -- vanilla's "All" tab
 	local anyExpanded = false
 	for _, info in ipairs(entries) do
 		if info.isHeader and not IsCollapsed(info) then
@@ -437,6 +482,7 @@ local function UpdateCount()
 	local maxQuests = C_QuestLog.GetMaxNumQuestsCanAccept and C_QuestLog.GetMaxNumQuestsCanAccept() or 0
 	local color = (maxQuests > 0 and numQuests >= maxQuests) and RED_FONT_COLOR_CODE or "|cffffffff"
 	art.count:SetFormattedText("%s: %s%d|r/%d", QUESTS_LABEL or "Quests", color, numQuests, maxQuests)
+	if art.countBox then art.countBox:SetWidth(art.count:GetStringWidth() + 15) end
 	return numQuests
 end
 
@@ -463,6 +509,29 @@ end
 ---------------------------------------------------------------------------
 -- The window
 ---------------------------------------------------------------------------
+
+-- The buttons' clicks, on the selected quest.
+local function TrackSelected()
+	if selectedQuestID and QuestMapQuestOptions_TrackQuest then
+		QuestMapQuestOptions_TrackQuest(selectedQuestID)
+	end
+end
+
+local function AbandonSelected()
+	if selectedQuestID and QuestMapQuestOptions_AbandonQuest then
+		QuestMapQuestOptions_AbandonQuest(selectedQuestID)
+	end
+end
+
+local function ShareSelected()
+	if selectedQuestID and QuestMapQuestOptions_ShareQuest then
+		ShareQuest(selectedQuestID)
+	end
+end
+
+local function CloseWindow()
+	frame:Hide()
+end
 
 local function PanelButton(text)
 	local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -493,69 +562,63 @@ local function PlaceScrollBar(scrollBar, box)
 	ns.SkinScrollBar(scrollBar)
 end
 
-local function CreateList()
-	list = Box(LIST_TOP)
-	list:SetHeight(LIST_HEIGHT)
-	list.Bg:SetColorTexture(0, 0, 0, 0.75)
+-- The quest list in `box`: its rows `left` / `top` px in from the box's top
+-- left and `right` / `bottom` px from its bottom right, where the scroll bar
+-- goes.
+local function CreateList(box, left, top, right, bottom)
+	list = box
 	list.ScrollBox = CreateFrame("Frame", nil, list, "WowScrollBoxList")
-	list.ScrollBox:SetPoint("TOPLEFT", list, "TOPLEFT", BOX_INSET, -BOX_INSET)
-	list.ScrollBox:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -SCROLL_BAR_ROOM, BOX_INSET)
+	list.ScrollBox:SetPoint("TOPLEFT", list, "TOPLEFT", left, top)
+	list.ScrollBox:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", right, bottom)
 	list.ScrollBar = CreateFrame("EventFrame", nil, list, "MinimalScrollBar")
-	list.ScrollBar:SetHideIfUnscrollable(true)
+	list.ScrollBar:SetHideIfUnscrollable(look.hideScrollBar)
 	local view = CreateScrollBoxListLinearView()
-	view:SetElementExtent(ROW_HEIGHT)
+	view:SetElementExtent(look.rowHeight)
 	view:SetElementInitializer("Button", function(row, info)
 		if not row.text then CreateRow(row) end
 		InitRow(row, info)
 	end)
 	ScrollUtil.InitScrollBoxListWithScrollBar(list.ScrollBox, list.ScrollBar, view)
-	PlaceScrollBar(list.ScrollBar, list)
 
+	local rowHeight = look.rowHeight
+	list.ScrollBox:SetPanExtent(rowHeight)
+	if not look.snapRows then return end
 	-- 1.12 scrolled the list a whole row at a time and always showed six
 	-- whole rows. The ScrollBox scrolls by a percentage of its range (the
 	-- bar's drag, a list growing or shrinking under a kept position), so the
 	-- wheel steps one row and every scroll is rounded to a row.
 	local scrollBox = list.ScrollBox
-	scrollBox:SetPanExtent(ROW_HEIGHT)
 	local snapping = false
 	scrollBox:RegisterCallback(BaseScrollBoxEvents.OnScroll, function()
 		if snapping then return end
 		local offset = scrollBox:GetDerivedScrollOffset()
-		local snapped = math.floor(offset / ROW_HEIGHT + 0.5) * ROW_HEIGHT
+		local snapped = math.floor(offset / rowHeight + 0.5) * rowHeight
 		if math.abs(snapped - offset) > 0.5 then
 			snapping = true
 			scrollBox:ScrollToOffset(math.min(snapped, scrollBox:GetDerivedScrollRange()), true)
 			snapping = false
 		end
 	end, list)
-
-	art.empty = list:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	art.empty:SetPoint("CENTER", list, "CENTER", 0, 0)
-	art.empty:SetText(QUESTLOG_NO_QUESTS_TEXT or "No Active Quests")
 end
 
-local function CreateDetail()
-	local box = Box(DETAIL_TOP, DETAIL_BOTTOM)
-	-- The parchment of Blizzard's quest and book windows.
-	box.Bg:SetHorizTile(false)
-	box.Bg:SetVertTile(false)
-	if not ns.SetAtlas(box.Bg, "QuestBG-Parchment") then
-		box.Bg:SetColorTexture(0.85, 0.75, 0.55)
-	end
-	art.detailBox = box
-
+-- The quest's details over `box`, the parchment, with the same insets as
+-- CreateList. The scroll frame is the window's own child: QuestInfo takes
+-- its scroll child's grandparent for the window.
+local function CreateDetail(box, left, top, right, bottom)
 	detail = CreateFrame("ScrollFrame", nil, frame, "ScrollFrameTemplate")
-	detail:SetPoint("TOPLEFT", box, "TOPLEFT", BOX_INSET + 2, -BOX_INSET - 2)
-	detail:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -SCROLL_BAR_ROOM - 2, BOX_INSET)
+	detail:SetPoint("TOPLEFT", box, "TOPLEFT", left, top)
+	detail:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", right, bottom)
 	detail.child = CreateFrame("Frame", nil, detail)
-	detail.child:SetSize(FRAME_WIDTH + 2 * BOX_RIGHT - 2 * BOX_INSET - SCROLL_BAR_ROOM - 4, 100)
+	detail.child:SetSize(look.detailWidth, 100)
 	detail:SetScrollChild(detail.child)
 	detail:HookScript("OnSizeChanged", function(self, _, height)
 		self.child:SetHeight(height)
 	end)
 	if detail.ScrollBar then
 		detail.ScrollBar:SetParent(box)
-		PlaceScrollBar(detail.ScrollBar, box)
+		if not look.hideScrollBar and detail.ScrollBar.SetHideIfUnscrollable then
+			detail.ScrollBar:SetHideIfUnscrollable(false)
+		end
 	end
 	-- QuestInfo themes campaign quests with a parchment of their own; the
 	-- vanilla pane keeps its parchment.
@@ -568,6 +631,7 @@ local function CreateDetail()
 	art.detailBusy:SetPoint("CENTER", box, "CENTER", 0, 0)
 	art.detailBusy:SetText("The quest's details show here again once the quest window is closed.")
 	art.detailBusy:Hide()
+	return detail
 end
 
 local function CreateHeaderControls()
@@ -615,11 +679,7 @@ local function CreateHeaderControls()
 	trackText:SetPoint("LEFT", track, "RIGHT", 2, 0)
 	trackText:SetText(TRACK_QUEST or "Track Quest")
 	track:SetHitRectInsets(0, -trackText:GetStringWidth() - 2, 0, 0)
-	track:SetScript("OnClick", function()
-		if selectedQuestID and QuestMapQuestOptions_TrackQuest then
-			QuestMapQuestOptions_TrackQuest(selectedQuestID)
-		end
-	end)
+	track:SetScript("OnClick", TrackSelected)
 	art.track = track
 
 	-- The quest count in its input box at the band's right end.
@@ -704,7 +764,8 @@ end
 -- mailbox window; a window the player dragged stays where it was put.
 function Place()
 	if frame.CUIR_placed then return end
-	Point(frame, "TOPLEFT", UIParent, "TOPLEFT", ns.PanelLeft(), ns.PanelTop(0, FRAME_HEIGHT))
+	Point(frame, "TOPLEFT", UIParent, "TOPLEFT", ns.PanelLeft() - look.marginX,
+		ns.PanelTop(0, look.panelHeight) + look.marginY)
 end
 
 -- The micro button looks pressed while the window is open. Blizzard sets it
@@ -724,23 +785,13 @@ local function Layer(levels)
 	return layer
 end
 
-local function CreateWindow()
-	frame = CreateFrame("Frame", nil, UIParent)
-	frame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
-	Place()
-	frame:SetFrameStrata("MEDIUM")
-	frame:SetToplevel(true)
-	frame:EnableMouse(true)
-	frame:SetMovable(true)
-	frame:SetClampedToScreen(true)
-	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		self.CUIR_placed = true -- dragged: keep the player's spot
-	end)
-	frame:Hide()
+VANILLA.detailWidth = FRAME_WIDTH + 2 * BOX_RIGHT - 2 * BOX_INSET - SCROLL_BAR_ROOM - 4
 
+function VANILLA.IsAvailable()
+	return ns.HasClassicBorderArt()
+end
+
+function VANILLA.Build()
 	-- ButtonFrameTemplate's rock background, in Window Frames' metal frame
 	-- with the quest log book in its portrait ring.
 	local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
@@ -769,33 +820,76 @@ local function CreateWindow()
 	local close = CreateFrame("Button", nil, top, "UIPanelCloseButtonNoScripts")
 	ns.SkinCloseButton(close)
 	close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 4, 5)
-	close:SetScript("OnClick", function() frame:Hide() end)
+	close:SetScript("OnClick", CloseWindow)
 
-	CreateList()
-	CreateDetail()
+	local listBox = Box(LIST_TOP)
+	listBox:SetHeight(LIST_HEIGHT)
+	listBox.Bg:SetColorTexture(0, 0, 0, 0.75)
+	CreateList(listBox, BOX_INSET, -BOX_INSET, -SCROLL_BAR_ROOM, BOX_INSET)
+	PlaceScrollBar(list.ScrollBar, listBox)
+	art.empty = listBox:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	art.empty:SetPoint("CENTER", listBox, "CENTER", 0, 0)
+	art.empty:SetText(QUESTLOG_NO_QUESTS_TEXT or "No Active Quests")
+
+	local detailBox = Box(DETAIL_TOP, DETAIL_BOTTOM)
+	-- The parchment of Blizzard's quest and book windows.
+	detailBox.Bg:SetHorizTile(false)
+	detailBox.Bg:SetVertTile(false)
+	if not ns.SetAtlas(detailBox.Bg, "QuestBG-Parchment") then
+		detailBox.Bg:SetColorTexture(0.85, 0.75, 0.55)
+	end
+	CreateDetail(detailBox, BOX_INSET + 2, -BOX_INSET - 2, -SCROLL_BAR_ROOM - 2, BOX_INSET)
+	if detail.ScrollBar then
+		PlaceScrollBar(detail.ScrollBar, detailBox)
+	end
 	CreateHeaderControls()
 
 	art.abandon = PanelButton(ABANDON_QUEST or "Abandon Quest")
 	art.abandon:SetWidth(120)
 	art.abandon:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 4, 4)
-	art.abandon:SetScript("OnClick", function()
-		if selectedQuestID and QuestMapQuestOptions_AbandonQuest then
-			QuestMapQuestOptions_AbandonQuest(selectedQuestID)
-		end
-	end)
+	art.abandon:SetScript("OnClick", AbandonSelected)
 	local exit = PanelButton(EXIT or "Exit")
 	exit:SetWidth(90)
 	exit:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 4)
-	exit:SetScript("OnClick", function() frame:Hide() end)
+	exit:SetScript("OnClick", CloseWindow)
 	art.share = PanelButton(SHARE_QUEST or "Share Quest")
 	art.share:SetPoint("LEFT", art.abandon, "RIGHT", 2, 0)
 	art.share:SetPoint("RIGHT", exit, "LEFT", -2, 0)
-	art.share:SetScript("OnClick", function()
-		if selectedQuestID and QuestMapQuestOptions_ShareQuest then
-			ShareQuest(selectedQuestID)
-		end
-	end)
+	art.share:SetScript("OnClick", ShareSelected)
+end
 
+-- For the looks in other files. Build(frame, art) of a look must create
+-- art.empty (shown while the log is empty), art.count, art.abandon,
+-- art.share and art.track, and call CreateList and CreateDetail; what it
+-- leaves out (the "All" tab, the Track radio) is skipped. Optional:
+-- art.countBox (sized to the count), art.showMap (gets a secure cover that
+-- opens the map).
+kit.CreateList = CreateList
+kit.CreateDetail = CreateDetail
+kit.PanelButton = PanelButton
+kit.TrackSelected = TrackSelected
+kit.AbandonSelected = AbandonSelected
+kit.ShareSelected = ShareSelected
+kit.CloseWindow = CloseWindow
+
+local function CreateWindow()
+	frame = CreateFrame("Frame", nil, UIParent)
+	frame:SetSize(look.width, look.height)
+	Place()
+	frame:SetFrameStrata("MEDIUM")
+	frame:SetToplevel(true)
+	frame:EnableMouse(true)
+	frame:SetMovable(true)
+	frame:SetClampedToScreen(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		self.CUIR_placed = true -- dragged: keep the player's spot
+	end)
+	frame:Hide()
+
+	look.Build(frame, art)
 	SetUpEscape()
 	frame:SetScript("OnShow", function()
 		PlaySound(SOUNDKIT.IG_QUEST_LOG_OPEN)
@@ -988,12 +1082,46 @@ local function CoverMicroButton()
 	ns.Hook(micro, "UpdateMicroButton", UpdateMicroButton)
 end
 
+-- A look's Show Map button. Opening the map from addon code taints it (its
+-- pins are then blocked in combat, see Minimap.lua), so a secure button over
+-- it clicks the minimap's zone text button, as the classic world map button
+-- does; the map then closes the log like any other window. The cover needs a
+-- strata above the log's: the log is a toplevel window, and in its own strata
+-- the clicks went to the button under the cover (reported 2026-12-23). It
+-- cannot follow the window in combat, so it is away then and the button says
+-- why.
+local function CoverShowMapButton(button)
+	button:SetScript("OnClick", function()
+		-- Only reached when the cover is not over it.
+		ns.Print(InCombatLockdown() and "The quest log cannot open the map in combat; use the world map key."
+			or "The quest log could not open the map; use the world map key.")
+	end)
+	local zoneButton = MinimapCluster and MinimapCluster.ZoneTextButton
+	if not zoneButton then return end
+	local cover = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+	cover:RegisterForClicks("AnyUp")
+	cover:SetAttribute("useOnKeyDown", false)
+	cover:SetAttribute("type", "click")
+	cover:SetAttribute("clickbutton", zoneButton)
+	for _, script in ipairs({ "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp" }) do
+		cover:SetScript(script, function()
+			local handler = button:GetScript(script)
+			if handler then handler(button) end
+		end)
+	end
+	ns.FollowWithCover(cover, button, "[combat]", "HIGH")
+end
+
 ---------------------------------------------------------------------------
 -- Module entry point
 ---------------------------------------------------------------------------
 
 function module:Apply()
-	if not ns.HasClassicBorderArt() or not QuestInfo_Display or not QUEST_TEMPLATE_LOG then
+	local chosen = kit.looks[ns:GetLook(module.key)]
+	if chosen and chosen.IsAvailable() then
+		look = chosen
+	end
+	if not look.IsAvailable() or not QuestInfo_Display or not QUEST_TEMPLATE_LOG then
 		ns.Print("This client does not ship the classic window art; the quest log stays on the world map.")
 		return
 	end
@@ -1008,6 +1136,7 @@ function module:Apply()
 	ns:RunOutOfCombat(function()
 		CreateSecureToggle(TOGGLE_BUTTON_NAME, UIParent)
 		CoverMicroButton()
+		if art.showMap then CoverShowMapButton(art.showMap) end
 		UpdateBindings()
 	end)
 	RebuildCloseMacros()

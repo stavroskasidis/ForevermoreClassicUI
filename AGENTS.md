@@ -27,7 +27,7 @@ src/                    the addon folder, one build for every flavor (copied as 
                         sent on the GUILD / group addon channels (prefix FMCUI) at login and on joining a group;
                         a newer one heard is printed once a session and saved (db.newestVersion) for later logins
   Options.lua           Settings panel page (canvas: every top-level module by group, with a picture of its set look
-                        and a Modern / Classic switch; reload banner)
+                        and a Modern / Classic switch, plus any further look; reload banner)
   Wizard.lua            setup wizard (first login, "/fmcui setup"); ns.UI: widgets, option groups
                         (GROUPS) and short descriptions (SUMMARIES) shared with Options.lua
   Previews.lua          ns.Previews: the modern / classic picture of each option, drawn from the client's art;
@@ -65,6 +65,8 @@ src/                    the addon folder, one build for every flavor (copied as 
   Modules/QuestLog.lua     vanilla quest log (reload; the addon's own window, since the modern quest log is the world map's
                            side panel: list from C_QuestLog, details by QuestInfo_Display, opened by override bindings and a
                            button over the micro button)
+  Modules/QuestLogCataclysm.lua its Cataclysm look (part of Quest Log): the 4.3.4 two-pane window, built from
+                           ns.QuestLog's pieces on the UI-QuestLogDualPane art (both clients ship the original)
   Modules/QuestTracker.lua vanilla quest watch look on the objective tracker (live; header plates, glows, check marks and
                            quest POI buttons hidden, +/- collapse buttons, met objectives white, quest blocks / lines
                            re-anchored to vanilla spacing, all from hooks on each module's EndLayout)
@@ -516,7 +518,14 @@ for the token in chat or put it in a file).
   checkbox, no saved variable, follows the parent's state. Portraits, Health
   Bars and Power Bars are such parts — the user wants the unit frames to be
   all-or-nothing. Do not re-introduce separate options for them.
-- Options are changed only through `ns:SetModuleEnabled(key, value)` (Core.lua):
+- A reload module can offer further classic looks (`looks = { { key, name } }`,
+  the quest log's Cataclysm): the switch and the wizard get one more choice, the
+  pick is saved as `db[key .. "Look"]` beside the on / off value (kept when the
+  option is switched off), and `Apply()` reads `ns:GetLook(key)`. `presetLook`
+  is the look the classic presets and All Classic pick (the quest log's is Cataclysm). Its picture is
+  a builder of that name in the option's `Previews` entry.
+- Options are changed only through `ns:SetLook(key, look)` (one option's switch)
+  and `ns:SetModuleEnabled(key, value)` (Core.lua):
   it saves the value, enables / disables a live module and notifies the
   listeners registered with `ns:OnSettingsChanged` (the options page and the
   wizard refresh from it). The options page is a canvas category

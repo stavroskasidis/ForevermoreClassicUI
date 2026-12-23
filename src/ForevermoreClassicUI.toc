@@ -37,6 +37,7 @@ Modules\BankFrame.lua
 Modules\MicroMenu.lua
 Modules\GameMenu.lua
 Modules\QuestLog.lua
+Modules\QuestLogCataclysm.lua
 Modules\QuestTracker.lua
 Modules\PlayerSpellsPanel.lua
 Modules\SpellBook.lua
