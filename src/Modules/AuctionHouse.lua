@@ -708,6 +708,12 @@ local function SkinQuantityInput(control)
 	end
 end
 
+-- The silver and copper boxes hold two digits (about 7px each) and the coin:
+-- the coin moves closer to the border and the text ends just before it. An
+-- edit box clips what its insets leave no room for, so a narrower box shows
+-- one digit of two; a wider one takes the room from a 7-digit gold price.
+local COIN_BOX_WIDTH, COIN_RIGHT = 44, -6
+
 local function SkinPriceInput(control, width)
 	local label = StackLabel(control)
 	local money = control.MoneyInputFrame
@@ -717,11 +723,14 @@ local function SkinPriceInput(control, width)
 		for _, key in ipairs({ "GoldBox", "SilverBox", "CopperBox" }) do
 			local box = money[key]
 			if box then
-				SkinInputBox(box, 40, 22)
-				box:SetTextInsets(6, 24, 0, 0)
+				SkinInputBox(box, COIN_BOX_WIDTH, 22)
+				box:SetTextInsets(6, 19, 0, 0)
+				-- The coin, or its letter in colorblind mode.
+				if box.Icon then Point(box.Icon, "RIGHT", box, "RIGHT", COIN_RIGHT, 2) end
+				if box.Text then Point(box.Text, "RIGHT", box, "RIGHT", COIN_RIGHT, 2) end
 			end
 		end
-		-- The gold box fills what the two fixed 40px boxes leave.
+		-- The gold box fills what the two fixed-width boxes leave.
 		if money.GoldBox and money.SilverBox then
 			Point(money.GoldBox, "LEFT", money, "LEFT", 5, 0)
 			money.GoldBox:SetPoint("RIGHT", money.SilverBox, "LEFT", -6, 0)
