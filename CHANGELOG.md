@@ -5,6 +5,11 @@ in `addon.json` is bumped, add a `## <version>` section here in the same
 commit; a version without a section here gets the list of its commit
 messages instead (see `publish.ps1`).
 
+## 1.30.1
+
+- Auction House: the silver and copper boxes of a sell price show both
+  digits again instead of only one.
+
 ## 1.30.0
 
 - Quest Log: new Cataclysm look next to Modern and Classic, with the quest
